@@ -65,8 +65,30 @@ def edit_document(
     return docs[doc_id]
 
 
-# TODO: Write a resource to return all doc id's
-# TODO: Write a resource to return the contents of a particular doc
+# ---------------------------------------------------------------------------
+# T2 - Resources
+#
+# Resources are application-controlled: the CLI reads them directly to power
+# "@" autocomplete and to inline document text into a query. They are plain
+# reads with no side effects, which is why they are resources and not tools.
+# ---------------------------------------------------------------------------
+
+
+@mcp.resource("docs://documents", mime_type="application/json")
+def list_docs() -> list[str]:
+    """Return the ids of every document the server knows about."""
+    return list(docs.keys())
+
+
+@mcp.resource("docs://documents/{doc_id}", mime_type="text/plain")
+def fetch_doc(doc_id: str) -> str:
+    """Return the full contents of a single document."""
+    if doc_id not in docs:
+        raise ValueError(f"Doc with id {doc_id} not found")
+
+    return docs[doc_id]
+
+
 # TODO: Write a prompt to rewrite a doc in markdown format
 # TODO: Write a prompt to summarize a doc
 
