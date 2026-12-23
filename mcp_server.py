@@ -1,4 +1,5 @@
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.prompts import base
 from pydantic import Field
 
 mcp = FastMCP("DocumentMCP", log_level="ERROR")
@@ -89,8 +90,59 @@ def fetch_doc(doc_id: str) -> str:
     return docs[doc_id]
 
 
-# TODO: Write a prompt to rewrite a doc in markdown format
-# TODO: Write a prompt to summarize a doc
+# ---------------------------------------------------------------------------
+# T3 - Prompts
+#
+# Prompts are user-controlled: they surface in the CLI as "/format <doc_id>"
+# and "/summarize <doc_id>". Each returns the messages that seed the
+# conversation, so the workflow lives on the server instead of in the client.
+# ---------------------------------------------------------------------------
+
+
+@mcp.prompt(
+    name="format",
+    description="Rewrites the contents of the document in Markdown format.",
+)
+def format_document(
+    doc_id: str = Field(description="Id of the document to format"),
+) -> list[base.Message]:
+    prompt = f"""
+    Your goal is to reformat a document to be written with markdown syntax.
+
+    The id of the document you need to reformat is:
+    <document_id>
+    {doc_id}
+    </document_id>
+
+    Add in headers, bullet points, tables, etc as necessary. Feel free to add in extra text, but don't change the meaning of the report.
+    Use the 'edit_document' tool to edit the document. After the document has been edited, respond with the final version of the doc. Don't explain your changes.
+    """
+
+    return [base.UserMessage(prompt)]
+
+
+@mcp.prompt(
+    name="summarize",
+    description="Summarizes the contents of the document.",
+)
+def summarize_document(
+    doc_id: str = Field(description="Id of the document to summarize"),
+) -> list[base.Message]:
+    prompt = f"""
+    Your goal is to produce a short summary of a document.
+
+    The id of the document you need to summarize is:
+    <document_id>
+    {doc_id}
+    </document_id>
+
+    Use the 'read_doc_contents' tool to read the document before you summarize it.
+    Write the summary as a single paragraph of at most three sentences, followed by
+    a bulleted list of the key points. Keep the author's meaning intact and don't
+    invent any detail that is not in the document. Respond with the summary only.
+    """
+
+    return [base.UserMessage(prompt)]
 
 
 if __name__ == "__main__":
