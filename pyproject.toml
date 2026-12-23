@@ -1,12 +1,12 @@
 [project]
 name = "app"
 version = "0.1.0"
-description = "Add your description here"
+description = "MCP Chat CLI backed by the DocumentMCP server"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "anthropic>=0.51.0",
-    "mcp[cli]>=1.8.0",
+    "mcp[cli]>=1.8.0,<2",
     "prompt-toolkit>=3.0.51",
     "python-dotenv>=1.1.0",
 ]
