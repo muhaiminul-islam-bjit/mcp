@@ -1,4 +1,5 @@
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 mcp = FastMCP("DocumentMCP", log_level="ERROR")
 
@@ -12,8 +13,58 @@ docs = {
     "spec.txt": "These specifications define the technical requirements for the equipment.",
 }
 
-# TODO: Write a tool to read a doc
-# TODO: Write a tool to edit a doc
+
+# ---------------------------------------------------------------------------
+# T1 - Tools
+#
+# Tools are model-controlled: Claude decides when to call them. Both tools are
+# therefore given explicit names, descriptions and per-argument descriptions so
+# the model can pick the right one without guessing.
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool(
+    name="read_doc_contents",
+    description="Read the contents of a document and return it as a string.",
+)
+def read_document(
+    doc_id: str = Field(description="Id of the document to read"),
+) -> str:
+    if doc_id not in docs:
+        raise ValueError(f"Doc with id {doc_id} not found")
+
+    return docs[doc_id]
+
+
+@mcp.tool(
+    name="edit_document",
+    description=(
+        "Edit a document by replacing a string in the document's content "
+        "with a new string."
+    ),
+)
+def edit_document(
+    doc_id: str = Field(description="Id of the document that will be edited"),
+    old_str: str = Field(
+        description=(
+            "The text to replace. Must match exactly, including whitespace."
+        )
+    ),
+    new_str: str = Field(
+        description="The new text to insert in place of the old text"
+    ),
+) -> str:
+    if doc_id not in docs:
+        raise ValueError(f"Doc with id {doc_id} not found")
+
+    if old_str not in docs[doc_id]:
+        raise ValueError(f"Text to replace was not found in doc {doc_id}")
+
+    docs[doc_id] = docs[doc_id].replace(old_str, new_str)
+
+    return docs[doc_id]
+
+
 # TODO: Write a resource to return all doc id's
 # TODO: Write a resource to return the contents of a particular doc
 # TODO: Write a prompt to rewrite a doc in markdown format
