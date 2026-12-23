@@ -19,7 +19,8 @@
 | 8 | Wrote `smoke_test.py` | An end-to-end check that drives every tool, resource and prompt through the real `MCPClient` over stdio. | Runs with no API key and no network, so the server can be verified independently of the model — which also made the next step cheap. |
 | 9 | Hit the `mcp` 2.x wall | A plain `pip install "mcp[cli]>=1.8.0"` pulled **mcp 2.4.1**, where `FastMCP` was renamed to `MCPServer`. The server died on its import line and the client only saw `ConnectionClosedError: Connection closed`. | Pinned `mcp[cli]>=1.8.0,<2` in `pyproject.toml` (matching the 1.x that `uv.lock` resolves) and noted it in the README. A stdio server's startup crash reaches the client as a closed pipe, never as the real traceback. |
 | 10 | Verified the startup path | Ran `CliApp.initialize()` against the live server with a stubbed Claude, so no API call was made. | 6 resource ids reached `@` completion, 2 prompts reached `/` completion, and both tools reached the schema sent to Claude — `edit_document` with `doc_id`, `old_str`, `new_str`. Confirms the resource and prompt layers work before the model is involved. |
-| 11 | Documented and committed | Wrote the README run steps, the architecture one-pager, and this log. Committed T1–T4 as separate commits. Confirmed `.env` is gitignored and added `.env.example` in its place. | No secret ever entered the history. |
+| 11 | Fixed the tool-dispatch error path | Reproduced an `UnboundLocalError` escaping `ToolManager.execute_tool_requests` when a tool call raises, fixed the status branch, and added a regression test that fails against the old code. | A bug found by reading beats one found during a demo. Verified the test catches it by reverting the fix and watching it drop to 10/11. |
+| 12 | Documented and committed | Wrote the README run steps, the architecture one-pager, and this log. Committed T1–T4 as separate commits. Confirmed `.env` is gitignored and added `.env.example` in its place. | No secret ever entered the history. |
 
 ---
 
@@ -58,10 +59,15 @@ caught it from a chat transcript at all. On the client side, I initially returne
 `list[str]`, because I had skipped the mime-type branch. The deeper lesson is that stdio
 gives you almost no debugging surface — `print()` in the server corrupts the JSON-RPC
 stream — so I stopped trying to debug through the chat UI and wrote `smoke_test.py`
-instead. One finding I have left in place and flagged rather than silently patched: the
-provided `core/tools.py` references `tool_output` inside its `except` block, where that
-name can be unbound, so a genuine tool error would surface as a confusing `NameError`
-instead of the real message.
+instead. The last failure I found was not mine: the provided
+`core/tools.py` derives its error status from `tool_output` inside its own `except`
+block, where that name is unbound whenever `call_tool` is what raised. I reproduced it
+with a client whose transport dies mid-call — an `UnboundLocalError` escaped the handler
+and killed the chat loop, while the real cause ("Connection closed") never reached the
+model at all. The branch also labelled error payloads `success` when `tool_output` did
+happen to be bound. An exception there means the call failed, full stop, so the status is
+now a literal `error` and the real message is forwarded to Claude as a `tool_result`,
+which lets the model retry or explain instead of the CLI dying.
 
 ## BJIT adoption idea
 

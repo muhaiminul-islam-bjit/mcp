@@ -7,9 +7,11 @@ proves T1-T4 work without needing an Anthropic API key or any network access.
 """
 
 import sys
+import types
 import asyncio
 
 from mcp_client import MCPClient
+from core.tools import ToolManager
 
 PYTHON = sys.executable
 
@@ -18,6 +20,55 @@ def check(label: str, condition: bool, detail: str = "") -> bool:
     mark = "PASS" if condition else "FAIL"
     print(f"[{mark}] {label}" + (f" -> {detail}" if detail else ""))
     return condition
+
+
+async def check_tool_failure_is_reported() -> bool:
+    """A dead transport must reach Claude as a tool_result, not crash the loop.
+
+    Regression test: the error branch of ToolManager.execute_tool_requests used
+    to read tool_output, which is unbound when call_tool is what raised. The
+    UnboundLocalError escaped and the real failure never reached the model.
+    """
+
+    class BoomClient:
+        async def list_tools(self):
+            return [types.SimpleNamespace(name="read_doc_contents")]
+
+        async def call_tool(self, name, args):
+            raise ConnectionError("Connection closed")
+
+    message = types.SimpleNamespace(
+        content=[
+            types.SimpleNamespace(
+                type="tool_use",
+                id="toolu_regression",
+                name="read_doc_contents",
+                input={"doc_id": "plan.md"},
+            )
+        ]
+    )
+
+    try:
+        blocks = await ToolManager.execute_tool_requests(
+            {"doc": BoomClient()}, message
+        )
+    except Exception as exc:
+        return check(
+            "Tool failure is reported, not raised",
+            False,
+            f"{type(exc).__name__}: {exc}",
+        )
+
+    ok = (
+        len(blocks) == 1
+        and blocks[0]["is_error"] is True
+        and "Connection closed" in blocks[0]["content"]
+    )
+    return check(
+        "Tool failure is reported, not raised",
+        ok,
+        "is_error=True, real message forwarded to Claude" if ok else str(blocks),
+    )
 
 
 async def main() -> int:
@@ -124,6 +175,9 @@ async def main() -> int:
 
     # T4 is the client itself: every call above went through MCPClient.
     results.append(check("T4 MCPClient served every call above", all(results)))
+
+    # The tool-dispatch error path, which needs no server.
+    results.append(await check_tool_failure_is_reported())
 
     passed = sum(1 for r in results if r)
     print(f"\n{passed}/{len(results)} checks passed")

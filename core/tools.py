@@ -93,14 +93,16 @@ class ToolManager:
                     else "success",
                 )
             except Exception as e:
+                # Reaching here means the call itself failed, so the result is
+                # always an error. Deriving the status from tool_output would
+                # raise UnboundLocalError when call_tool is what threw, and the
+                # real failure would never reach the model.
                 error_message = f"Error executing tool '{tool_name}': {e}"
                 print(error_message)
                 tool_result_part = cls._build_tool_result_part(
                     tool_use_id,
                     json.dumps({"error": error_message}),
-                    "error"
-                    if tool_output and tool_output.isError
-                    else "success",
+                    "error",
                 )
 
             tool_result_blocks.append(tool_result_part)

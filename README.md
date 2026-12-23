@@ -115,7 +115,7 @@ stdio. It needs no API key and makes no network calls:
 python smoke_test.py
 ```
 
-Expected output ends with `10/10 checks passed`.
+Expected output ends with `11/11 checks passed`.
 
 ## Usage
 
