@@ -42,7 +42,7 @@ Then edit `.env`:
 
 ```
 ANTHROPIC_API_KEY=""    # from https://platform.claude.com/keys/api-keys
-CLAUDE_MODEL="claude-sonnet-5-5"
+CLAUDE_MODEL="claude-opus-5-5"
 USE_UV=0                # 1 if you launch the server with uv, 0 for plain python
 ```
 
